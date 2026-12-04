@@ -447,8 +447,10 @@ partial_distance <- tibble::tibble(
 ```{r}
 #| label: fig-partial-distance
 #| fig-cap: "Partial residual plot for flight distance from the interaction model. The solid line is a loess smoother and the dashed line is the fitted linear term. The y-axis shows the 1st to 99th percentiles of the partial residuals."
-#| fig-width: 5.5
-#| fig-height: 3.5
+#| fig-width: 4.8
+#| fig-height: 2.5
+#| out-width: "72%"
+#| fig-pos: "H"
 
 ggplot2::ggplot(partial_distance,
                 ggplot2::aes(x = distance_miles, y = partial_resid)) +
@@ -470,8 +472,10 @@ ggplot2::ggplot(partial_distance,
 ```{r}
 #| label: fig-delay-calibration
 #| fig-cap: "Observed versus mean predicted departure-delay rates in the ten Hosmer–Lemeshow groups (912 flights each). The dashed line indicates exact agreement."
-#| fig-width: 5
-#| fig-height: 3.5
+#| fig-width: 4.8
+#| fig-height: 2.5
+#| out-width: "72%"
+#| fig-pos: "H"
 
 ggplot2::ggplot(
   calibration_table,
