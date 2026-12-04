@@ -194,7 +194,7 @@ m1 <- glm(delayed_15 ~ departure_period * airline + distance100 +
 
 ## Executive Summary
 
-Our analysis of 9,120 flights departing Raleigh–Durham International Airport (RDU) in July and August 2026 found that departure delays were substantially more common later in the day. The percentage of flights departing at least 15 minutes late increased from 14.0% in the morning to 35.7% in the afternoon and 47.4% in the evening. After accounting for airline, flight distance, day of the week, and month, evening departures remained associated with higher delay odds across all airline groups. The strength of this relationship varied considerably by airline: Southwest had an adjusted evening-versus-morning odds ratio of 22.78 (95% CI: 16.14–32.15), compared with 5.42 (95% CI: 3.77–7.79) for Delta.
+Our analysis of 9,120 flights departing Raleigh–Durham International Airport (RDU) in July and August 2026 found that departure delays were substantially more common later in the day. The percentage of flights departing at least 15 minutes late increased from 14.0% in the morning to 35.7% in the afternoon and 47.4% in the evening. After accounting for airline, flight distance, day of the week, and month, evening departures remained associated with higher delay odds across all airline groups. The strength of this relationship varied considerably by airline: Southwest had an adjusted evening-versus-morning odds ratio of 22.78 (date-clustered 95% CI: 16.14–32.15), compared with 5.42 (date-clustered 95% CI: 3.77–7.79) for Delta.
 
 For RDU airport operations management, these findings suggest prioritizing afternoon and evening delay monitoring and coordinating with airlines to investigate airline-specific patterns. In particular, Southwest's large relative difference warrants further investigation, although it does not necessarily indicate worse overall performance than other airlines. Before making operational or scheduling changes, RDU should examine additional factors such as weather, incoming-aircraft delays, and congestion. Because this analysis covers only two summer months and uses observational data, the results identify associations rather than establish that later departure times cause delays.
 
@@ -212,10 +212,9 @@ This analysis examines whether scheduled departure time is associated with delay
 
 **The evening–morning difference persists after accounting for other flight characteristics.** We used logistic regression to account for airline, flight distance, day of the week, and month. Evening departures had higher estimated delay odds than morning departures across all airline groups. However, the strength of this association differed substantially by airline.
 
-**Southwest shows the largest relative difference.** For Southwest, the adjusted odds of a delay were 22.78 times as high for evening flights as for morning flights (95% CI: 16.14–32.15). The corresponding odds ratio for Delta was 5.42 (95% CI: 3.77–7.79). These estimates describe within-airline comparisons between departure periods, not direct comparisons of overall delay performance between Southwest and Delta.
+**Southwest shows the largest relative difference.** For Southwest, the adjusted odds of a delay were 22.78 times as high for evening flights as for morning flights (date-clustered 95% CI: 16.14–32.15). The corresponding odds ratio for Delta was 5.42 (date-clustered 95% CI: 3.77–7.79). These estimates describe within-airline comparisons between departure periods, not direct comparisons of overall delay performance between Southwest and Delta.
 
-A statistical comparison also supported allowing the departure-time association to vary across airlines (likelihood-ratio test, p < 0.001). These findings identify airline-specific patterns that may warrant closer operational investigation, but they do not establish that later departure times cause delays.
-
+A statistical comparison also supported allowing the departure-time association to vary across airlines (likelihood-ratio test, p \< 0.001). These findings identify airline-specific patterns that may warrant closer operational investigation, but they do not establish that later departure times cause delays.
 
 ```{r}
 #| label: fig-observed-delay-rates
@@ -252,9 +251,7 @@ fig2
 
 ## Data Preparation
 
-We used the U.S. Bureau of Transportation Statistics (BTS) monthly
-Reporting Carrier On-Time Performance records for July and August
-2026 (BTS, 2026). Each record represented one scheduled domestic nonstop flight departing from Raleigh–Durham International Airport (RDU). Of 9,436 scheduled departures, 316 were canceled. All remaining flights had a recorded departure-delay indicator and a scheduled departure time within one of the three study periods. The resulting 9,120 flights covered 62 dates, with no missing flight dates. Both regression models used all 9,120 flights.
+We used the U.S. Bureau of Transportation Statistics (BTS) monthly Reporting Carrier On-Time Performance records for July and August 2026 (BTS, 2026). Each record represented one scheduled domestic nonstop flight departing from Raleigh–Durham International Airport (RDU). Of 9,436 scheduled departures, 316 were canceled. All remaining flights had a recorded departure-delay indicator and a scheduled departure time within one of the three study periods. The resulting 9,120 flights covered 62 dates, with no missing flight dates. Both regression models used all 9,120 flights.
 
 We classified a flight as delayed if it departed at least 15 minutes after its scheduled departure time. We grouped flights by scheduled local departure time: morning (5:00–11:59 a.m.), afternoon (noon–5:59 p.m.), and evening (6:00–11:59 p.m.). Seven reporting airlines were modeled individually. We pooled PSA, Alaska, Envoy, and SkyWest into an “Other” category because some of their time-period groups contained few flights. For example, SkyWest had only four evening departures during the study period.
 
@@ -420,21 +417,61 @@ print(fit_checks)
 # Check collinearity among the predictors before adding interactions.
 vif_table <- car::vif(m0)
 print(round(vif_table, 3))
+
+# Hosmer-Lemeshow goodness-of-fit test with ten risk groups.
+hl_test <- ResourceSelection::hoslem.test(
+  model.response(model.frame(m1)), fitted(m1), g = 10
+)
+print(hl_test)
+hl_stat <- sprintf("%.2f", unname(hl_test$statistic))
+hl_df <- unname(hl_test$parameter)
+hl_p_text <- if (hl_test$p.value < 0.001) "p < 0.001" else
+  paste0("p = ", sprintf("%.3f", hl_test$p.value))
+hl_result <- if (hl_test$p.value >= 0.05) {
+  "did not indicate lack of fit"
+} else {
+  "indicated statistically significant lack of fit"
+}
+
+# Partial residuals for distance (the only continuous predictor).
+partial_distance <- tibble::tibble(
+  distance_miles = model_data$Distance,
+  partial_resid = residuals(m1, type = "partial")[, "distance100"]
+)
 ```
 
 **Group sizes and model estimation.** Each of the 24 airline-by-period groups contained flights in both outcome categories. The smallest group was United’s evening departures: 22 of 39 flights were delayed by at least 15 minutes. The interaction model converged and had full rank, with all 32 coefficients estimated. In the main-effects model, generalized variance inflation factors adjusted for each term’s degrees of freedom ranged from 1.002 to 1.034, indicating little collinearity among the main predictors.
 
-**Functional form and calibration.** We assessed the linear distance term by replacing it with a natural spline with three degrees of freedom. The spline offered little improvement in fit (likelihood ratio $\chi^2 = 2.32$, 2 df, p = 0.313), and AIC was slightly lower for the linear specification (9,514.05 vs. 9,515.73). We retained the linear distance term. To assess calibration in the analysis sample, we divided flights into ten groups of 912 according to predicted delay probability. The largest absolute gap between mean predicted and observed delay rates was 2.48 percentage points, in a group with a predicted rate of 16.6% and an observed rate of 14.1%. In the highest-risk group, the corresponding rates were 59.0% and 58.3%.
+**Linearity in the log-odds.** Distance was the only continuous predictor. @fig-partial-distance shows partial residuals for distance from the interaction model. The smoothed curve stayed close to the fitted linear term without clear curvature, supporting a linear relationship between distance and the log-odds of delay. As a supplementary check, replacing linear distance with a natural spline (3 df) did not meaningfully improve fit (likelihood ratio $\chi^2 = 2.32$, 2 df, p = 0.313; AIC 9,514.05 vs. 9,515.73), so we retained the linear term.
 
-@fig-delay-calibration compares predicted and observed delay rates across ten equally sized groups of flights.
+```{r}
+#| label: fig-partial-distance
+#| fig-cap: "Partial residual plot for flight distance from the interaction model. The solid line is a loess smoother and the dashed line is the fitted linear term. The y-axis shows the 1st to 99th percentiles of the partial residuals."
+#| fig-width: 5.5
+#| fig-height: 3.5
+
+ggplot2::ggplot(partial_distance,
+                ggplot2::aes(x = distance_miles, y = partial_resid)) +
+  ggplot2::geom_point(alpha = 0.05, size = 0.8, color = "grey40") +
+  ggplot2::geom_smooth(method = "lm", formula = y ~ x, se = FALSE,
+                       linetype = "dashed", color = "grey20") +
+  ggplot2::geom_smooth(method = "loess", formula = y ~ x, se = FALSE,
+                       color = "#245581") +
+  ggplot2::coord_cartesian(
+    ylim = quantile(partial_distance$partial_resid, c(0.01, 0.99))
+  ) +
+  ggplot2::labs(x = "Flight distance (miles)",
+                y = "Partial residual (log-odds scale)") +
+  ggplot2::theme_minimal(base_size = 11)
+```
+
+**Goodness of fit.** We assessed overall fit with the Hosmer–Lemeshow test, using ten groups based on predicted delay probability. The test `r hl_result` ($\chi^2$ = `r hl_stat`, `r hl_df` df, `r hl_p_text`). Because this test can flag small departures in large samples and depends on how observations are grouped, we also compared observed and predicted delay rates within the same ten groups (@fig-delay-calibration). The largest absolute gap was 2.48 percentage points (predicted 16.6%, observed 14.1%); in the highest-risk group, the predicted and observed rates were 59.0% and 58.3%.
 
 ```{r}
 #| label: fig-delay-calibration
-#| fig-cap: "Observed and predicted departure-delay rates at RDU, July–August 2026. Each point represents 912 flights grouped by predicted risk. The dashed line indicates exact agreement."
+#| fig-cap: "Observed versus mean predicted departure-delay rates in the ten Hosmer–Lemeshow groups (912 flights each). The dashed line indicates exact agreement."
 #| fig-width: 5
 #| fig-height: 3.5
-#| out-width: "75%"
-#| fig-pos: "H"
 
 ggplot2::ggplot(
   calibration_table,
@@ -463,13 +500,9 @@ A next step would be to link flights to hourly weather and incoming-aircraft rec
 
 # References
 
-Bureau of Transportation Statistics (BTS). (2026).
-*Airline Service Quality Performance 234 (On-Time Performance Data)*.
-https://www.bts.gov/browse-statistical-products-and-data/bts-publications/airline-service-quality-performance-234-time
+Bureau of Transportation Statistics (BTS). (2026). *Airline Service Quality Performance 234 (On-Time Performance Data)*. https://www.bts.gov/browse-statistical-products-and-data/bts-publications/airline-service-quality-performance-234-time
 
-Federal Aviation Administration (FAA). (n.d.).
-*FAQ: Weather Delay*.
-https://www.faa.gov/nextgen/programs/weather/faq
+Federal Aviation Administration (FAA). (n.d.). *FAQ: Weather Delay*. https://www.faa.gov/nextgen/programs/weather/faq
 
 \newpage
 
@@ -477,7 +510,7 @@ https://www.faa.gov/nextgen/programs/weather/faq
 
 ```{r}
 #| label: tbl-full-model
-#| tbl-cap: "Full logistic regression model for departure delays of at least 15 minutes. Confidence intervals and standard errors are model-based."
+#| tbl-cap: "Full logistic regression model for departure delays of at least 15 minutes. Standard errors are on the log-odds scale; confidence intervals and standard errors are model-based."
 
 coef_results <- broom::tidy(m1, conf.int = TRUE)
 
@@ -493,15 +526,13 @@ term_labels <- function(term) {
 
 model_table <- coef_results |>
   dplyr::transmute(
-    Term = term_labels(term),
-    Estimate = exp(estimate),
-    `SE (exp. scale)` = exp(estimate) * std.error,
-    `95% CI` = sprintf("%.2f to %.2f", exp(conf.low), exp(conf.high)),
-    `p-value` = ifelse(
-  p.value < 0.001,
-  "< 0.001",
-  sprintf("%.3f", p.value)
-     )
+    Term = sub("Intercept (baseline odds)", "Intercept", term_labels(term),
+               fixed = TRUE),
+    `Estimate (log-odds)` = estimate,
+    `SE (log-odds)` = std.error,
+    `Odds ratio` = exp(estimate),
+    `95% CI (OR)` = sprintf("%.2f to %.2f", exp(conf.low), exp(conf.high)),
+    `p-value` = ifelse(p.value < 0.001, "< 0.001", sprintf("%.3f", p.value))
   )
 
 knitr::kable(
@@ -511,11 +542,7 @@ knitr::kable(
   booktabs = TRUE,
   digits = 3,
   row.names = FALSE
-) |>
-  kableExtra::kable_styling(
-    latex_options = "repeat_header",
-    font_size = 8
-  )
+)
 ```
 
-Estimates are on the exponential scale. The intercept gives the baseline odds. Interaction terms give ratios of odds ratios. Standard errors on the exponential scale were calculated using the delta method. Reference categories were morning, Delta, July, and Monday. Date-clustered sensitivity results are reported in the technical appendix.
+Estimates are model coefficients on the log-odds scale; odds ratios are their exponentials. For the intercept, the odds ratio column gives the baseline odds of delay for the reference group. Interaction terms give ratios of odds ratios: the evening-versus-morning odds ratio for a given airline equals exp($\beta_{\text{Evening}} + \delta_{\text{Evening} \times \text{airline}}$). For example, for Southwest, exp(1.690 + 1.436) = 22.78. Reference categories were morning, Delta, July, and Monday. Date-clustered sensitivity results are reported in the technical appendix.

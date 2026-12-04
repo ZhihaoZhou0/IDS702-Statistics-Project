@@ -37,9 +37,9 @@ fig1 <- ggplot(
     title = "Departure Delay Rates at RDU by Time of Day",
     subtitle = "July-August 2026 | Flights delayed by 15 minutes or more",
     x = "Scheduled departure period",
-    y = "Percentage of flights delayed"
+    y = "Flights delayed"
   ) +
-  theme_minimal(base_size = 12)
+  theme_minimal(base_size = 11)
 
 # print(fig1)
 
