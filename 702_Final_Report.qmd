@@ -1,7 +1,11 @@
 ---
 title: "Flight Departure Delays at Raleigh-Durham International Airport"
 subtitle: "Andy Zhou, Shenghuan Wang, Chien Zhang"
-format: pdf
+format:
+  pdf:
+    include-in-header:
+      text: |
+        \usepackage{float}
 execute:
   echo: false
   message: false
@@ -186,19 +190,71 @@ m1 <- glm(delayed_15 ~ departure_period * airline + distance100 +
 
 # Data Science Memo
 
+**Intended Stakeholder.** This memo is intended for an RDU Airport Operations Manager responsible for monitoring flight operations and coordinating with airline partners. The manager is assumed to be familiar with operational performance metrics and delay dashboards but not necessarily with statistical modeling.
+
 ## Executive Summary
+
+Our analysis of 9,120 flights departing Raleigh–Durham International Airport (RDU) in July and August 2026 found that departure delays were substantially more common later in the day. The percentage of flights departing at least 15 minutes late increased from 14.0% in the morning to 35.7% in the afternoon and 47.4% in the evening. After accounting for airline, flight distance, day of the week, and month, evening departures remained associated with higher delay odds across all airline groups. The strength of this relationship varied considerably by airline: Southwest had an adjusted evening-versus-morning odds ratio of 22.78 (95% CI: 16.14–32.15), compared with 5.42 (95% CI: 3.77–7.79) for Delta.
+
+For RDU airport operations management, these findings suggest prioritizing afternoon and evening delay monitoring and coordinating with airlines to investigate airline-specific patterns. In particular, Southwest's large relative difference warrants further investigation, although it does not necessarily indicate worse overall performance than other airlines. Before making operational or scheduling changes, RDU should examine additional factors such as weather, incoming-aircraft delays, and congestion. Because this analysis covers only two summer months and uses observational data, the results identify associations rather than establish that later departure times cause delays.
+
+**Decisions to Be Made.** RDU operations management should consider whether to increase afternoon and evening delay monitoring and which airline-specific patterns warrant further investigation. These decisions should prioritize additional operational review rather than immediate scheduling changes.
 
 ## Background
 
+Flight departure delays disrupt passenger travel and complicate airport operations. According to the Federal Aviation Administration (FAA), weather, traffic volume, and airport capacity constraints can contribute to flight delays (FAA, n.d.). Understanding when delays are more common can help airport operations staff prioritize monitoring and coordination.
+
+This analysis examines whether scheduled departure time is associated with delays of at least 15 minutes among flights departing Raleigh–Durham International Airport (RDU) in July–August 2026, accounting for airline, flight distance, day of the week, and month. We also investigate whether the association differs by airline. Our analysis identifies patterns for further investigation rather than establishing causal effects.
+
 ## Key Findings
 
+**Departure delays become more common later in the day.** Among 9,120 eligible flights departing from RDU in July and August 2026, 14.0% of morning flights departed at least 15 minutes late, compared with 35.7% of afternoon flights and 47.4% of evening flights. These descriptive results show that evening departures experienced the highest observed delay rate during the study period.
+
+**The evening–morning difference persists after accounting for other flight characteristics.** We used logistic regression to account for airline, flight distance, day of the week, and month. Evening departures had higher estimated delay odds than morning departures across all airline groups. However, the strength of this association differed substantially by airline.
+
+**Southwest shows the largest relative difference.** For Southwest, the adjusted odds of a delay were 22.78 times as high for evening flights as for morning flights (95% CI: 16.14–32.15). The corresponding odds ratio for Delta was 5.42 (95% CI: 3.77–7.79). These estimates describe within-airline comparisons between departure periods, not direct comparisons of overall delay performance between Southwest and Delta.
+
+A statistical comparison also supported allowing the departure-time association to vary across airlines (likelihood-ratio test, p < 0.001). These findings identify airline-specific patterns that may warrant closer operational investigation, but they do not establish that later departure times cause delays.
+
+
+```{r}
+#| label: fig-observed-delay-rates
+#| fig-cap: "Observed departure delay rates by scheduled departure period at RDU, July–August 2026."
+#| fig-width: 5.5
+#| fig-height: 2.1
+#| out-width: "80%"
+#| fig-pos: "H"
+
+source("scripts/03_visualization.R", local = TRUE,
+       echo = FALSE, print.eval = FALSE)
+
+fig1
+```
+
+```{r}
+#| label: fig-airline-evening-odds
+#| fig-cap: "Adjusted evening-versus-morning departure delay odds ratios by airline, with date-clustered 95% confidence intervals."
+#| fig-width: 5.5
+#| fig-height: 2.3
+#| out-width: "80%"
+#| fig-pos: "H"
+
+fig2
+```
+
 ## Recommendations and Limitations
+
+**Prioritize afternoon and evening monitoring.** Given the higher observed delay rates later in the day, RDU operations managers should consider more frequent monitoring during these periods and coordinate with airline station managers when delays accumulate. Airline-specific patterns, particularly Southwest’s large evening-to-morning difference, can help identify operations warranting further investigation rather than directly ranking airline performance.
+
+**Investigate causes before changing schedules.** This analysis covers only July–August 2026 and excludes 316 canceled flights. Unmeasured factors such as weather, incoming-aircraft delays, crew availability, and congestion may explain some observed patterns. RDU should examine these factors using operational records and assess whether the patterns persist across seasons before making scheduling changes. The observational findings do not establish causation.
 
 # Technical Appendix
 
 ## Data Preparation
 
-We used the U.S. Bureau of Transportation Statistics’ monthly Reporting Carrier On-Time Performance records for July and August 2026. Each record represented one scheduled domestic nonstop flight departing from Raleigh–Durham International Airport (RDU). Of 9,436 scheduled departures, 316 were canceled. All remaining flights had a recorded departure-delay indicator and a scheduled departure time within one of the three study periods. The resulting 9,120 flights covered 62 dates, with no missing flight dates. Both regression models used all 9,120 flights.
+We used the U.S. Bureau of Transportation Statistics (BTS) monthly
+Reporting Carrier On-Time Performance records for July and August
+2026 (BTS, 2026). Each record represented one scheduled domestic nonstop flight departing from Raleigh–Durham International Airport (RDU). Of 9,436 scheduled departures, 316 were canceled. All remaining flights had a recorded departure-delay indicator and a scheduled departure time within one of the three study periods. The resulting 9,120 flights covered 62 dates, with no missing flight dates. Both regression models used all 9,120 flights.
 
 We classified a flight as delayed if it departed at least 15 minutes after its scheduled departure time. We grouped flights by scheduled local departure time: morning (5:00–11:59 a.m.), afternoon (noon–5:59 p.m.), and evening (6:00–11:59 p.m.). Seven reporting airlines were modeled individually. We pooled PSA, Alaska, Envoy, and SkyWest into an “Other” category because some of their time-period groups contained few flights. For example, SkyWest had only four evening departures during the study period.
 
@@ -208,11 +264,13 @@ We fitted a logistic regression model for the probability of a departure delay o
 
 We compared a main-effects model, which assumed a common time-of-day association across airlines, with a model that included a departure-period-by-airline interaction. The interaction allowed each airline to have its own afternoon-to-morning and evening-to-morning odds ratios. We evaluated the 14 interaction coefficients jointly using a likelihood ratio test and compared the two models using Akaike’s information criterion (AIC). To interpret the interaction, we calculated adjusted odds ratios comparing departure periods within each airline.
 
+Logistic regression was appropriate because the outcome was binary: whether a flight departed at least 15 minutes late. The model assumes a correctly specified relationship between predictors and the log odds of delay, adequate observations across predictor combinations, and no perfect multicollinearity. Flights operating on the same date may not be independent because they share weather and operational conditions; therefore, we also evaluated date-clustered robust standard errors. Model diagnostics and sensitivity analyses are presented below.
+
 ## Model Results
 
 Among the 9,120 eligible flights, 2,480 (27.2%) departed at least 15 minutes late. The observed delay rate was 14.0% in the morning (628 of 4,487 flights), 35.7% in the afternoon (1,046 of 2,933), and 47.4% in the evening (806 of 1,700).
 
-Adding the interaction improved model fit (likelihood ratio χ² = 121.03, 14 df, p < 0.001). AIC decreased from 9,607.09 to 9,514.05. We therefore retained the interaction. All eight airline groups had higher adjusted odds of delay in the evening than in the morning, although the magnitude varied. The evening-to-morning odds ratio was 5.42 for Delta and 22.78 for Southwest. These estimates compare evening and morning flights within the same airline at the same modeled distance, day of the week, and month.
+Adding the interaction improved model fit (likelihood ratio $\chi^2 = 121.03$, 14 df, p \< 0.001). AIC decreased from 9,607.09 to 9,514.05. We therefore retained the interaction. All eight airline groups had higher adjusted odds of delay in the evening than in the morning, although the magnitude varied. The evening-to-morning odds ratio was 5.42 for Delta and 22.78 for Southwest. These estimates compare evening and morning flights within the same airline at the same modeled distance, day of the week, and month.
 
 The complete model estimates are reported in @tbl-full-model.
 
@@ -366,7 +424,7 @@ print(round(vif_table, 3))
 
 **Group sizes and model estimation.** Each of the 24 airline-by-period groups contained flights in both outcome categories. The smallest group was United’s evening departures: 22 of 39 flights were delayed by at least 15 minutes. The interaction model converged and had full rank, with all 32 coefficients estimated. In the main-effects model, generalized variance inflation factors adjusted for each term’s degrees of freedom ranged from 1.002 to 1.034, indicating little collinearity among the main predictors.
 
-**Functional form and calibration.** We assessed the linear distance term by replacing it with a natural spline with three degrees of freedom. The spline offered little improvement in fit (likelihood ratio χ² = 2.32, 2 df, p = 0.313), and AIC was slightly lower for the linear specification (9,514.05 vs. 9,515.73). We retained the linear distance term. To assess calibration in the analysis sample, we divided flights into ten groups of 912 according to predicted delay probability. The largest absolute gap between mean predicted and observed delay rates was 2.48 percentage points, in a group with a predicted rate of 16.6% and an observed rate of 14.1%. In the highest-risk group, the corresponding rates were 59.0% and 58.3%.
+**Functional form and calibration.** We assessed the linear distance term by replacing it with a natural spline with three degrees of freedom. The spline offered little improvement in fit (likelihood ratio $\chi^2 = 2.32$, 2 df, p = 0.313), and AIC was slightly lower for the linear specification (9,514.05 vs. 9,515.73). We retained the linear distance term. To assess calibration in the analysis sample, we divided flights into ten groups of 912 according to predicted delay probability. The largest absolute gap between mean predicted and observed delay rates was 2.48 percentage points, in a group with a predicted rate of 16.6% and an observed rate of 14.1%. In the highest-risk group, the corresponding rates were 59.0% and 58.3%.
 
 @fig-delay-calibration compares predicted and observed delay rates across ten equally sized groups of flights.
 
@@ -375,6 +433,8 @@ print(round(vif_table, 3))
 #| fig-cap: "Observed and predicted departure-delay rates at RDU, July–August 2026. Each point represents 912 flights grouped by predicted risk. The dashed line indicates exact agreement."
 #| fig-width: 5
 #| fig-height: 3.5
+#| out-width: "75%"
+#| fig-pos: "H"
 
 ggplot2::ggplot(
   calibration_table,
@@ -393,7 +453,7 @@ ggplot2::ggplot(
 
 **Influential observations.** The five flights with the largest Cook’s distances were all United evening departures that fell below the 15-minute delay threshold. Temporarily excluding them increased United’s adjusted evening-to-morning odds ratio from 5.98 to 8.90, a 48.7% increase. The corresponding estimates for each of the other seven airline groups changed by less than 0.05%. We retained all 9,120 flights in the primary model. United’s small evening sample warrants caution when interpreting the magnitude of its estimate.
 
-**Dependence within flight dates.** Flights on the same day may share weather or operating conditions. We therefore recalculated uncertainty using cluster-robust standard errors by flight date. Across 62 dates, the joint Wald test continued to support the departure-period-by-airline interaction (χ² = 151.28, 14 df, p < 0.001). The date-clustered 95% confidence intervals for the evening-to-morning odds ratios were 3.77–7.79 for Delta, 16.14–32.15 for Southwest, and 2.93–12.21 for United. All eight airline groups had individual date-clustered intervals above 1.
+**Dependence within flight dates.** Flights on the same day may share weather or operating conditions. We therefore recalculated uncertainty using cluster-robust standard errors by flight date. Across 62 dates, the joint Wald test continued to support the departure-period-by-airline interaction ($\chi^2 = 151.28$, 14 df, p \< 0.001). The date-clustered 95% confidence intervals for the evening-to-morning odds ratios were 3.77–7.79 for Delta, 16.14–32.15 for Southwest, and 2.93–12.21 for United. The date-clustered 95% confidence intervals exceeded 1 for all eight airline groups.
 
 ## Limitations and Next Steps
 
@@ -401,6 +461,17 @@ The analysis covers one airport and two summer months. It describes departure de
 
 A next step would be to link flights to hourly weather and incoming-aircraft records to examine how much of the evening pattern is associated with disruptions earlier in the day. Adding other seasons would allow us to evaluate whether the airline-specific patterns persist and to check calibration on flights outside the original analysis period.
 
+# References
+
+Bureau of Transportation Statistics (BTS). (2026).
+*Airline Service Quality Performance 234 (On-Time Performance Data)*.
+https://www.bts.gov/browse-statistical-products-and-data/bts-publications/airline-service-quality-performance-234-time
+
+Federal Aviation Administration (FAA). (n.d.).
+*FAQ: Weather Delay*.
+https://www.faa.gov/nextgen/programs/weather/faq
+
+\newpage
 
 # Supplementary Appendix
 
@@ -426,7 +497,11 @@ model_table <- coef_results |>
     Estimate = exp(estimate),
     `SE (exp. scale)` = exp(estimate) * std.error,
     `95% CI` = sprintf("%.2f to %.2f", exp(conf.low), exp(conf.high)),
-    `p-value` = format.pval(p.value, digits = 3, eps = 0.001)
+    `p-value` = ifelse(
+  p.value < 0.001,
+  "< 0.001",
+  sprintf("%.3f", p.value)
+     )
   )
 
 knitr::kable(
@@ -434,9 +509,13 @@ knitr::kable(
   format = "latex",
   longtable = TRUE,
   booktabs = TRUE,
-  digits = 2,
+  digits = 3,
   row.names = FALSE
-)
+) |>
+  kableExtra::kable_styling(
+    latex_options = "repeat_header",
+    font_size = 8
+  )
 ```
 
 Estimates are on the exponential scale. The intercept gives the baseline odds. Interaction terms give ratios of odds ratios. Standard errors on the exponential scale were calculated using the delta method. Reference categories were morning, Delta, July, and Monday. Date-clustered sensitivity results are reported in the technical appendix.
